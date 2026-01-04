@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#050510">
+    <meta name="description" content="Un gioco arcade cyberpunk 2D in cui guidi un pixel ed eviti ostacoli.">
+    <title>Neon Pixel Run 2D</title>
+    
+    <!-- PWA Manifest Link -->
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="icon-192.png">
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap');
+
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #050510;
+            font-family: 'Orbitron', sans-serif;
+            color: #ffffff;
+            touch-action: none;
+        }
+
+        canvas {
+            display: block;
+            background: #020205;
+        }
+
+        /* Livello UI */
+        #ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 10;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        #hud-top {
+            display: flex;
+            justify-content: space-between;
+            padding: 20px;
+            font-size: 1.5rem;
+            text-shadow: 0 0 10px #00ffff;
+        }
+
+        #score-display { color: #fff; }
+        #highscore-display { color: #ff00ff; font-size: 1rem; text-align: right; }
+
+        /* Messaggio Checkpoint */
+        #checkpoint-msg {
+            position: absolute;
+            top: 30%;
+            width: 100%;
+            text-align: center;
+            font-size: 3rem;
+            font-weight: 900;
+            color: #00ff99;
+            text-shadow: 0 0 20px #00ff99;
+            opacity: 0;
+            transition: opacity 0.5s, transform 0.5s;
+            transform: scale(0.8);
+        }
+        #checkpoint-msg.show {
+            opacity: 1;
+            transform: scale(1.2);
+        }
+
+        /* Overlay Menu */
+        #menu-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(5, 5, 16, 0.9);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            pointer-events: auto;
+            backdrop-filter: blur(5px);
+            transition: opacity 0.3s;
+            z-index: 20;
+        }
+
+        h1 {
+            font-size: 3.5rem;
+            margin: 0;
+            background: linear-gradient(to right, #00ffff, #ff00ff);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-transform: uppercase;
+            text-shadow: 0 0 20px rgba(0, 255, 255, 0.5);
+            text-align: center;
+            line-height: 1.2;
+        }
+
+        p {
+            font-size: 1.2rem;
+            color: #ccc;
+            margin-top: 10px;
+            text-align: center;
+            font-family: 'Share Tech Mono', monospace;
+        }
+
+        /* Sezione Terminale AI */
+        #ai-terminal {
+            width: 85%;
+            max-width: 500px;
+            min-height: 60px;
+            background: rgba(0, 20, 40, 0.9);
+            border: 1px solid #00ffff;
+            border-radius: 4px;
+            padding: 15px;
+            margin: 20px 0;
+            font-family: 'Share Tech Mono', monospace;
+            color: #00ffff;
+            text-shadow: 0 0 5px rgba(0, 255, 255, 0.5);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            box-shadow: 0 0 15px rgba(0, 255, 255, 0.1) inset;
+            font-size: 0.9rem;
+        }
+        
+        .typing-cursor::after {
+            content: '█';
+            animation: blink 1s infinite;
+            margin-left: 5px;
+        }
+        @keyframes blink { 50% { opacity: 0; } }
+
+        .btn-container {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            margin-top: 20px;
+            align-items: center;
+            width: 100%;
+        }
+
+        /* Stile Selettore Difficoltà */
+        .difficulty-selector {
+            display: flex;
+            gap: 10px;
+            margin-top: 20px;
+            margin-bottom: 10px;
+        }
+
+        .diff-btn {
+            padding: 10px 15px;
+            font-size: 0.9rem;
+            font-family: 'Orbitron', sans-serif;
+            font-weight: bold;
+            border: 1px solid #555;
+            background: rgba(0, 0, 0, 0.5);
+            color: #aaa;
+            cursor: pointer;
+            transition: all 0.2s;
+            text-transform: uppercase;
+            min-width: 80px;
+            box-shadow: none; 
+            width: auto; 
+        }
+
+        .diff-btn:hover {
+            border-color: #fff;
+            color: #fff;
+        }
+
+        .diff-btn.active {
+            background: #00ffff;
+            color: #050510;
+            border-color: #00ffff;
+            box-shadow: 0 0 15px rgba(0, 255, 255, 0.5);
+            transform: scale(1.1);
+        }
+
+        .diff-btn[data-diff="easy"].active {
+            background: #00ff99;
+            border-color: #00ff99;
+            box-shadow: 0 0 15px rgba(0, 255, 153, 0.5);
+        }
+        
+        .diff-btn[data-diff="hard"].active {
+            background: #ff0055;
+            border-color: #ff0055;
+            box-shadow: 0 0 15px rgba(255, 0, 85, 0.5);
+        }
+
+
+        /* Pulsanti Principali */
+        button.main-btn {
+            padding: 15px 30px;
+            font-size: 1.2rem;
+            font-family: 'Orbitron', sans-serif;
+            font-weight: bold;
+            color: #050510;
+            background: #00ffff;
+            border: none;
+            border-radius: 0;
+            cursor: pointer;
+            box-shadow: 4px 4px 0px #008888;
+            transition: all 0.1s;
+            text-transform: uppercase;
+            width: 80%;
+            max-width: 300px;
+        }
+
+        button.main-btn:active {
+            transform: translate(2px, 2px);
+            box-shadow: 2px 2px 0px #008888;
+        }
+
+        button.main-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            box-shadow: none;
+        }
+
+        button.secondary {
+            background: transparent;
+            border: 2px solid #ff00ff;
+            color: #ff00ff;
+            box-shadow: 4px 4px 0px #880088;
+        }
+        button.secondary:active {
+            box-shadow: 2px 2px 0px #880088;
+        }
+
+        button.ai-btn {
+            background: linear-gradient(90deg, #2b00ff, #ff00aa);
+            color: #fff;
+            box-shadow: 0 0 15px #7a00ff;
+            border: 1px solid rgba(255,255,255,0.2);
+            font-size: 1rem;
+        }
+
+        /* Zone di Tocco */
+        .touch-zone {
+            position: absolute;
+            top: 0;
+            height: 100%;
+            width: 50%;
+            z-index: 5;
+        }
+        #left-zone { left: 0; }
+        #right-zone { right: 0; }
+
+        .hidden {
+            display: none !important;
+            opacity: 0;
+            pointer-events: none !important;
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="game-canvas"></canvas>
+    
+    <div id="left-zone" class="touch-zone"></div>
+    <div id="right-zone" class="touch-zone"></div>
+
+    <div id="ui-layer">
+        <div id="hud-top">
+            <div id="score-display">PUNTEGGIO: 0</div>
+            <div id="highscore-display">RECORD: 0</div>
+        </div>
+        <div id="checkpoint-msg">CHECKPOINT SALVATO</div>
+        <div></div>
+    </div>
+
+    <div id="menu-overlay">
+        <h1>NEON PIXEL<br>RUNNER</h1>
+        <p>Guida il Pixel. Evita i Glitch.</p>
+        <p id="final-score" class="hidden">Punteggio: 0</p>
+        
+        <!-- Selettore Difficoltà -->
+        <div class="difficulty-selector">
+            <button class="diff-btn" data-diff="easy">RELAX</button>
+            <button class="diff-btn active" data-diff="normal">NEON</button>
+            <button class="diff-btn" data-diff="hard">GLITCH</button>
+        </div>
+
+        <!-- Box AI -->
+        <div id="ai-terminal" class="hidden">
+            <span id="ai-text">Sistema Inizializzato...</span>
+        </div>
+
+        <div class="btn-container">
+            <button id="mission-btn" class="main-btn ai-btn">✨ GENERA MISSIONE</button>
+            <button id="crash-analysis-btn" class="main-btn ai-btn hidden">✨ ANALISI CRASH</button>
+            
+            <button id="continue-btn" class="main-btn secondary hidden">Continua da Checkpoint</button>
+            <button id="start-btn" class="main-btn">NUOVA PARTITA</button>
+        </div>
+        
+        <div id="controls-hint" style="margin-top:20px; opacity:0.6; font-size:0.8rem; font-family:'Share Tech Mono'">
+            [<] FRECCE / TOCCO [>]
+        </div>
+    </div>
+
+    <script>
+        const apiKey = ""; 
+        
+        async function callGemini(prompt) {
+            if (!apiKey) return "API Key mancante (Modalità Offline).";
+            try {
+                const response = await fetch(
+                    `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`,
+                    {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+                    }
+                );
+                const data = await response.json();
+                return data.candidates?.[0]?.content?.parts?.[0]?.text || "Errore IA.";
+            } catch (error) {
+                return "Errore connessione.";
+            }
+        }
+
+        const aiTerminal = document.getElementById('ai-terminal');
+        const aiText = document.getElementById('ai-text');
+        const missionBtn = document.getElementById('mission-btn');
+        const crashBtn = document.getElementById('crash-analysis-btn');
+
+        async function generateMission() {
+            missionBtn.disabled = true;
+            aiTerminal.classList.remove('hidden');
+            aiText.innerHTML = "Download dati missione...";
+            aiText.classList.add('typing-cursor');
+
+            const prompt = "Sei un'IA di un gioco arcade retrò cyberpunk. Genera una missione breve (max 15 parole) per un 'Pixel Runner'. Tono: 8-bit, urgente. Esempio: 'Recupera i Bit perduti nel mainframe.'";
+            const result = await callGemini(prompt);
+            
+            aiText.innerText = "> " + result;
+            aiText.classList.remove('typing-cursor');
+            missionBtn.disabled = false;
+        }
+
+        async function analyzeCrash(score, reason) {
+            crashBtn.disabled = true;
+            aiTerminal.classList.remove('hidden');
+            aiText.innerHTML = "Analisi bug...";
+            aiText.classList.add('typing-cursor');
+
+            const prompt = `Il giocatore (Pixel) è morto in un gioco arcade 2D. Causa: ${reason}. Punteggio: ${Math.floor(score)}. Sei l'IA del gioco, fai un commento sarcastico stile 'Game Over' (max 15 parole) in italiano.`;
+            const result = await callGemini(prompt);
+            
+            aiText.innerText = "SYSTEM: " + result;
+            aiText.classList.remove('typing-cursor');
+            crashBtn.disabled = false;
+        }
+
+        const canvas = document.getElementById('game-canvas');
+        const ctx = canvas.getContext('2d');
+        
+        const DIFFICULTY_PRESETS = {
+            easy: { baseSpeed: 4, maxSpeed: 10, acceleration: 0.003, spawnRateMultiplier: 0.7, checkpointInterval: 800 },
+            normal: { baseSpeed: 6, maxSpeed: 16, acceleration: 0.005, spawnRateMultiplier: 1.0, checkpointInterval: 1000 },
+            hard: { baseSpeed: 8, maxSpeed: 25, acceleration: 0.008, spawnRateMultiplier: 1.4, checkpointInterval: 1500 }
+        };
+
+        let currentDifficulty = 'normal';
+        let CONFIG = { ...DIFFICULTY_PRESETS['normal'], lateralSpeed: 8, playerSize: 20 };
+
+        let width, height, isPlaying = false, frameId, score = 0;
+        let highScore = localStorage.getItem('pixel_highscore') || 0;
+        let gameSpeed = CONFIG.baseSpeed;
+        
+        let player = { x: 0, y: 0, color: '#00ffff' };
+        let obstacles = [], particles = [], backgroundGridOffset = 0;
+        let input = { left: false, right: false };
+        let checkpointData = null, lastCheckpointScore = 0, crashReason = "impatto";
+
+        const uiScore = document.getElementById('score-display');
+        const uiHighScore = document.getElementById('highscore-display');
+        const uiCheckpoint = document.getElementById('checkpoint-msg');
+        const menuOverlay = document.getElementById('menu-overlay');
+        const startBtn = document.getElementById('start-btn');
+        const continueBtn = document.getElementById('continue-btn');
+        const finalScoreText = document.getElementById('final-score');
+        const diffButtons = document.querySelectorAll('.diff-btn');
+
+        function resize() {
+            width = canvas.width = window.innerWidth;
+            height = canvas.height = window.innerHeight;
+            if(!isPlaying) player.x = width / 2 - CONFIG.playerSize / 2;
+            player.y = height - 150;
+        }
+
+        function setDifficulty(diff) {
+            currentDifficulty = diff;
+            diffButtons.forEach(btn => {
+                btn.classList.remove('active');
+                if(btn.dataset.diff === diff) btn.classList.add('active');
+            });
+            const preset = DIFFICULTY_PRESETS[diff];
+            CONFIG = { ...preset, lateralSpeed: 8, playerSize: 20 };
+        }
+
+        function resetGame(loadCheckpoint = false) {
+            obstacles = [];
+            particles = [];
+            if (!loadCheckpoint) {
+                const preset = DIFFICULTY_PRESETS[currentDifficulty];
+                CONFIG = { ...preset, lateralSpeed: 8, playerSize: 20 };
+                gameSpeed = CONFIG.baseSpeed;
+                score = 0;
+                lastCheckpointScore = 0;
+                checkpointData = null;
+            } else if (loadCheckpoint && checkpointData) {
+                score = checkpointData.score;
+                gameSpeed = checkpointData.speed;
+                lastCheckpointScore = Math.floor(score / CONFIG.checkpointInterval) * CONFIG.checkpointInterval;
+            }
+            player.x = width / 2 - CONFIG.playerSize / 2;
+            uiScore.innerText = `PUNTEGGIO: ${Math.floor(score)}`;
+            uiHighScore.innerText = `RECORD: ${Math.floor(highScore)}`;
+            isPlaying = true;
+            menuOverlay.classList.add('hidden');
+            animate();
+        }
+
+        function createObstacle() {
+            const size = Math.random() * 30 + 30;
+            const x = Math.random() * (width - size);
+            let color = '#ffaa00';
+            if (currentDifficulty === 'easy') color = '#00ff99';
+            if (currentDifficulty === 'hard') color = '#ff0055';
+            obstacles.push({ x: x, y: -size - 50, w: size, h: size, color: color, type: Math.random() > 0.8 ? 'moving' : 'static', vx: (Math.random() - 0.5) * (CONFIG.baseSpeed * 0.8) });
+        }
+
+        function update() {
+            if (gameSpeed < CONFIG.maxSpeed) gameSpeed += CONFIG.acceleration;
+            score += gameSpeed * 0.1;
+            const currentMilestone = Math.floor(score / CONFIG.checkpointInterval) * CONFIG.checkpointInterval;
+            if (currentMilestone > 0 && currentMilestone > lastCheckpointScore) {
+                lastCheckpointScore = currentMilestone;
+                checkpointData = { score: score, speed: gameSpeed };
+                uiCheckpoint.classList.add('show');
+                setTimeout(() => uiCheckpoint.classList.remove('show'), 2000);
+            }
+            if (input.left) player.x -= CONFIG.lateralSpeed;
+            if (input.right) player.x += CONFIG.lateralSpeed;
+            if (player.x < 0) player.x = 0;
+            if (player.x > width - CONFIG.playerSize) player.x = width - CONFIG.playerSize;
+            const baseChance = 0.02 + (gameSpeed * 0.001);
+            if (Math.random() < baseChance * CONFIG.spawnRateMultiplier) createObstacle();
+            for (let i = obstacles.length - 1; i >= 0; i--) {
+                let obs = obstacles[i];
+                obs.y += gameSpeed;
+                if (obs.type === 'moving') {
+                    obs.x += obs.vx;
+                    if (obs.x <= 0 || obs.x + obs.w >= width) obs.vx *= -1;
+                }
+                const padding = 4;
+                if (player.x + padding < obs.x + obs.w && player.x + CONFIG.playerSize - padding > obs.x && player.y + padding < obs.y + obs.h && player.y + CONFIG.playerSize - padding > obs.y) {
+                    crashReason = "impatto contro blocco dati";
+                    gameOver();
+                    return;
+                }
+                if (obs.y > height) obstacles.splice(i, 1);
+            }
+            for (let i = particles.length - 1; i >= 0; i--) {
+                let p = particles[i];
+                p.x += p.vx; p.y += p.vy; p.life -= 0.05;
+                if (p.life <= 0) particles.splice(i, 1);
+            }
+            if (Math.random() > 0.5) {
+                particles.push({ x: player.x + CONFIG.playerSize/2, y: player.y + CONFIG.playerSize, vx: (Math.random()-0.5)*2, vy: Math.random()*2, life: 0.5, color: '#00ffff', size: 3 });
+            }
+            backgroundGridOffset = (backgroundGridOffset + gameSpeed) % 40;
+            uiScore.innerText = `PUNTEGGIO: ${Math.floor(score)}`;
+        }
+
+        function draw() {
+            ctx.fillStyle = '#020205';
+            ctx.fillRect(0, 0, width, height);
+            ctx.strokeStyle = 'rgba(0, 255, 255, 0.1)';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            for (let x = 0; x <= width; x += 40) { ctx.moveTo(x, 0); ctx.lineTo(x, height); }
+            for (let y = backgroundGridOffset; y <= height; y += 40) { ctx.moveTo(0, y); ctx.lineTo(width, y); }
+            ctx.stroke();
+            obstacles.forEach(obs => {
+                ctx.shadowBlur = 10; ctx.shadowColor = obs.color; ctx.fillStyle = '#000'; ctx.strokeStyle = obs.color; ctx.lineWidth = 2;
+                ctx.fillRect(obs.x, obs.y, obs.w, obs.h); ctx.strokeRect(obs.x, obs.y, obs.w, obs.h);
+                ctx.beginPath(); ctx.moveTo(obs.x, obs.y); ctx.lineTo(obs.x + obs.w, obs.y + obs.h); ctx.stroke();
+            });
+            ctx.shadowBlur = 20; ctx.shadowColor = '#00ffff'; ctx.fillStyle = '#ccffff';
+            ctx.fillRect(player.x, player.y, CONFIG.playerSize, CONFIG.playerSize);
+            ctx.strokeStyle = '#00ffff'; ctx.lineWidth = 2;
+            ctx.strokeRect(player.x, player.y, CONFIG.playerSize, CONFIG.playerSize);
+            particles.forEach(p => {
+                ctx.shadowBlur = 0; ctx.fillStyle = p.color; ctx.globalAlpha = p.life;
+                ctx.fillRect(p.x - p.size/2, p.y - p.size/2, p.size, p.size);
+            });
+            ctx.globalAlpha = 1.0;
+        }
+
+        function animate() {
+            if (!isPlaying) return;
+            update();
+            draw();
+            frameId = requestAnimationFrame(animate);
+        }
+
+        function gameOver() {
+            isPlaying = false;
+            cancelAnimationFrame(frameId);
+            if (score > highScore) {
+                highScore = score;
+                localStorage.setItem('pixel_highscore', highScore);
+                uiHighScore.innerText = `RECORD: ${Math.floor(highScore)}`;
+            }
+            document.querySelector('h1').innerHTML = "SYSTEM<br>FAILURE";
+            finalScoreText.innerText = `PUNTEGGIO: ${Math.floor(score)}`;
+            finalScoreText.classList.remove('hidden');
+            menuOverlay.classList.remove('hidden');
+            missionBtn.classList.add('hidden');
+            crashBtn.classList.remove('hidden');
+            aiTerminal.classList.add('hidden');
+            if (checkpointData && checkpointData.score > 100) {
+                continueBtn.classList.remove('hidden');
+                continueBtn.innerText = `RESTART DA ${Math.floor(checkpointData.score)}`;
+            } else {
+                continueBtn.classList.add('hidden');
+            }
+        }
+
+        function setupInputs() {
+            window.addEventListener('keydown', (e) => {
+                if (e.key === 'ArrowLeft' || e.key === 'a') input.left = true;
+                if (e.key === 'ArrowRight' || e.key === 'd') input.right = true;
+            });
+            window.addEventListener('keyup', (e) => {
+                if (e.key === 'ArrowLeft' || e.key === 'a') input.left = false;
+                if (e.key === 'ArrowRight' || e.key === 'd') input.right = false;
+            });
+            const bindTouch = (elem, isLeft) => {
+                const start = (e) => { e.preventDefault(); isLeft ? input.left = true : input.right = true; };
+                const end = (e) => { e.preventDefault(); isLeft ? input.left = false : input.right = false; };
+                elem.addEventListener('touchstart', start, {passive:false});
+                elem.addEventListener('touchend', end, {passive:false});
+            };
+            bindTouch(document.getElementById('left-zone'), true);
+            bindTouch(document.getElementById('right-zone'), false);
+            diffButtons.forEach(btn => btn.addEventListener('click', () => setDifficulty(btn.dataset.diff)));
+            startBtn.addEventListener('click', () => resetGame(false));
+            continueBtn.addEventListener('click', () => resetGame(true));
+            missionBtn.addEventListener('click', generateMission);
+            crashBtn.addEventListener('click', () => analyzeCrash(score, crashReason));
+        }
+
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('service-worker.js');
+            });
+        }
+
+        window.addEventListener('resize', resize);
+        resize();
+        setupInputs();
+        function attractLoop() { if(!isPlaying) { gameSpeed = 2; backgroundGridOffset = (backgroundGridOffset + gameSpeed) % 40; draw(); requestAnimationFrame(attractLoop); } }
+        attractLoop();
+    </script>
+</body>
+</html>

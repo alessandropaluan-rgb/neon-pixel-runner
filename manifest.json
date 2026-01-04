@@ -1,0 +1,13 @@
+{
+  "name": "Neon Pixel Runner",
+  "short_name": "NeonPixel",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#050510",
+  "theme_color": "#050510",
+  "description": "Gioco arcade cyberpunk ad alta velocità.",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
